@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Willow | Career Companion</title>
+    <style>
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f4f6f8; margin: 0; display: flex; height: 100vh; 
+        }
+
+        /* LEFT: The Avatar */
+        #avatar-section { flex: 1.5; background: black; display: flex; justify-content: center; align-items: center; position: relative;}
+        video { width: 100%; height: 100%; object-fit: cover; }
+
+        /* RIGHT: The Dashboard */
+        #dashboard-section { flex: 1; padding: 40px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto;}
+        
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        h2 { margin: 0 0 10px 0; font-size: 14px; color: #888; text-transform: uppercase; }
+        .big-text { font-size: 32px; font-weight: 800; color: #333; }
+        
+        /* Dynamic Bar */
+        .bar-bg { background: #eee; height: 12px; border-radius: 6px; overflow: hidden; margin-top: 10px; }
+        .bar-fill { background: #ff4b4b; height: 100%; width: 15%; transition: all 1s ease; }
+
+        /* HIDDEN CONTROLS for Demo */
+        .admin-panel { margin-top: auto; border-top: 2px dashed #ccc; padding-top: 20px; opacity: 0.5; }
+        .btn { width: 100%; padding: 10px; margin-bottom: 5px; cursor: pointer; border: none; font-weight: bold; color: white; }
+    </style>
+</head>
+<body>
+
+    <div id="avatar-section">
+        <video id="video-container" autoplay playsinline></video>
+        <button id="start-btn" style="position: absolute; z-index: 10; padding: 15px 30px; font-size: 20px; cursor: pointer;">
+            Talk to Willow
+        </button>
+    </div>
+
+    <div id="dashboard-section">
+        <h1>Willow Dashboard</h1>
+        
+        <div class="card">
+            <h2>Current Status</h2>
+            <div id="status-text" class="big-text">Loading...</div>
+            <div style="font-size: 14px; color: #666; margin-top: 5px;" id="sub-msg">...</div>
+        </div>
+
+        <div class="card">
+            <h2>Energy Battery</h2>
+            <div class="bar-bg"><div id="energy-bar" class="bar-fill"></div></div>
+        </div>
+
+        <div class="card">
+            <h2>Consistency Streak</h2>
+            <div class="big-text"><span id="streak-num">0</span> Days</div>
+        </div>
+
+        <div class="admin-panel">
+            <p style="font-size:10px; text-align:center;">JUDGE CONTROL PANEL</p>
+            <button class="btn" style="background: #e74c3c;" onclick="setMode('crisis')">1. TRIGGER CRISIS</button>
+            <button class="btn" style="background: #f1c40f;" onclick="setMode('recovery')">2. TRIGGER RECOVERY</button>
+            <button class="btn" style="background: #2ecc71;" onclick="setMode('growth')">3. TRIGGER GROWTH</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { unsafe_createClientWithApiKey } from 'https://esm.sh/@anam-ai/js-sdk@latest';
+
+        // --- 🔴 CONFIGURATION AREA 🔴 ---
+        const API_KEY = "YmI0OWM0ZDYtODM2ZS00OTBkLTg3ZDktN2U5NTAxNzc5ZDJhOlpFZW9PK2dNdGRzZng2dE5xY0gzUEY3UEhFaWR5bGVRTGV3S3dWS1lFMnM9";
+        const PERSONA_ID = "9d2ac29e-4f63-4206-954a-d71f1ba04d20";
+        // --------------------------------
+
+        const client = unsafe_createClientWithApiKey(API_KEY, { personaId: PERSONA_ID });
+
+        // Start Button
+        document.getElementById('start-btn').addEventListener('click', async (e) => {
+            e.target.innerText = "Connecting...";
+            await client.streamToVideoElement('video-container');
+            e.target.style.display = 'none';
+            // Start updating the dashboard every second
+            setInterval(fetchStatus, 1000);
+        });
+
+        // Dashboard Updater
+        async function fetchStatus() {
+            try {
+                const res = await fetch('http://localhost:5000/status');
+                const data = await res.json();
+
+                // Update Text
+                document.getElementById('status-text').innerText = data.phase;
+                document.getElementById('sub-msg').innerText = data.last_message;
+                document.getElementById('streak-num').innerText = data.streak_days;
+
+                // Update Bar Color & Width
+                const bar = document.getElementById('energy-bar');
+                bar.style.width = data.energy_level + "%";
+                
+                if (data.energy_level < 30) bar.style.background = "#e74c3c"; // Red
+                else if (data.energy_level < 80) bar.style.background = "#f1c40f"; // Yellow
+                else bar.style.background = "#2ecc71"; // Green
+
+            } catch(e) { console.log("Backend not running yet"); }
+        }
+
+        // Exposed Function for Buttons
+        window.setMode = async (mode) => {
+            await fetch(`http://localhost:5000/set/${mode}`, { method: 'POST' });
+        };
+    </script>
+</body>
+</html>
